@@ -60,8 +60,18 @@ def test_regeneration_preserves_published_payload_threshold_counts_and_source(tm
     assert f"JSON de origen: {ARCHIVE}" in report
     assert f"UMBRAL FIJADO: {archived['selection']['threshold']:.17g}" in report
     assert "--from-results" in report and "--prepared" not in report
-    assert "Limpio | Umbral fijado | 179 | 166 | 13 | 2 | 6 | 92.74% | 1.20%" in report
-    assert "Ruido · σ 0,10 | Umbral fijado | 179 | 161 | 18 | 23 | 6 | 89.94% | 14.29%" in report
+    table = report.split("Condición | Política |", 1)[1].split("\n\n", 1)[0]
+    rows = [line.split(" | ") for line in table.splitlines()[1:]]
+    assert len(rows) == 6
+    for condition in archived["evaluation"]["conditions"].values():
+        for policy, label in (("mandatory", "Obligatoria"), ("abstention", "Umbral fijado")):
+            key = [condition["label"], label]
+            matching = [row[2:] for row in rows if row[:2] == key]
+            metrics = condition[policy]
+            counts = ("total", "accepted", "rejected", "errors_accepted", "errors_rejected")
+            expected = [str(metrics[name]) for name in counts]
+            expected.extend((f"{metrics['coverage']:.2%}", f"{metrics['accepted_error_rate']:.2%}"))
+            assert matching == [expected], " | ".join(key)
     html = (output / "cobertura-error.html").read_text()
     assert "Plotly.newPlot" in html and "<script src=" not in html
 
